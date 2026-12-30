@@ -415,6 +415,34 @@ function Points({ n }: { n: number }) {
 		</b>
 	);
 }
+function BroadcastCode() {
+	const dialog = useRef<HTMLDialogElement>(null);
+	return (
+		<>
+			<button
+				type="button"
+				className="qr-open"
+				aria-label="QR-Code vergrößern"
+				aria-haspopup="dialog"
+				onClick={() => dialog.current?.showModal()}
+			>
+				<QRCodeSVG value={link} size={112} marginSize={4} />
+				<span>⤢</span>
+			</button>
+			<dialog ref={dialog} className="qr-zoom" aria-label="Einladung zur Lobby">
+				<button
+					type="button"
+					aria-label="QR-Code verkleinern"
+					onClick={() => dialog.current?.close()}
+				>
+					<QRCodeSVG value={link} size={900} marginSize={4} />
+					<b>{code}</b>
+					<span>Zum Schließen irgendwo tippen</span>
+				</button>
+			</dialog>
+		</>
+	);
+}
 function Live() {
 	const previous = useRef(new Map<string, number>());
 
@@ -558,8 +586,10 @@ function Live() {
 					<small>LOBBY-CODE</small>
 					<h2>{code}</h2>
 				</div>
-				{(screenMode || admin) && (
-					<QRCodeSVG value={link} size={112} marginSize={3} />
+				{screenMode ? (
+					<BroadcastCode />
+				) : (
+					admin && <QRCodeSVG value={link} size={112} marginSize={3} />
 				)}
 				{admin && (
 					<>
@@ -673,19 +703,18 @@ function Live() {
 						))}
 					{self && (
 						<div className="secret">
-							<small>NUR FÜR DICH</small>
-							<h3>
-								{self.imp === undefined
-									? "Deine Frage"
-									: self.imp
-										? "Du bist Hochstapler"
-										: "Du spielst regulär"}
-							</h3>
-							{f === "ANSWERING" && (self.q || "Bluffe ohne Frage!")}
-							{self.imp === undefined && (
-								<p>
-									Deine Rolle erfährst du beim Aufdecken der ersten Antwort.
-								</p>
+							{f === "ANSWERING" ? (
+								<>
+									<h3>{self.q || "Du bist Hochstapler"}</h3>
+									{!self.q && <p>Bluffe ohne Frage!</p>}
+								</>
+							) : (
+								<>
+									<small>NUR FÜR DICH</small>
+									<h3>
+										{self.imp ? "Du bist Hochstapler" : "Du spielst regulär"}
+									</h3>
+								</>
 							)}
 							{f === "ANSWERING" &&
 								(self.answer ? (

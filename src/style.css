@@ -430,7 +430,7 @@ strong:not(:empty) {
 		text-align: center;
 		gap: 4px;
 	}
-	.screen .bar svg {
+	.screen .bar .qr-open {
 		grid-area: 1 / 2 / 3 / 3;
 		width: min(11vw, 16vh);
 		height: auto;
@@ -479,4 +479,66 @@ strong:not(:empty) {
 		position: fixed;
 		top: 4px;
 	}
+}
+.screen .bar .qr-open {
+	position: relative;
+	padding: 0;
+	box-shadow: none;
+	background: white;
+	border-radius: 10px;
+}
+.qr-open svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.qr-open span {
+	position: absolute;
+	bottom: -6px;
+	right: -6px;
+	background: var(--lime);
+	color: #110f23;
+	padding: 2px 6px;
+	border-radius: 8px;
+	font-size: 18px;
+}
+.qr-zoom {
+	padding: 0;
+	border: 0;
+	width: 100vw;
+	height: 100dvh;
+	max-width: none;
+	max-height: none;
+	background: transparent;
+}
+.qr-zoom::backdrop {
+	background: #090719ef;
+}
+.screen .bar .qr-zoom button {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1vh;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	background: transparent;
+	color: white;
+	box-shadow: none;
+	transform: none;
+	filter: none;
+	cursor: zoom-out;
+	font-size: clamp(14px, 2.4vh, 24px);
+}
+.qr-zoom b {
+	font-size: clamp(24px, 6vh, 72px);
+	letter-spacing: 0.13em;
+}
+.screen .bar .qr-zoom svg {
+	width: min(92vw, 78dvh);
+	height: auto;
+	margin: 0;
+	border-radius: 2%;
+	animation: pop 0.22s ease-out both;
 }

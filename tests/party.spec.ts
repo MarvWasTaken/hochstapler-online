@@ -33,6 +33,17 @@ for (const limited of [true, false])
 			await screen.goto("/?code=" + code);
 			await click(screen, "Nur zuschauen · Broadcast");
 			await phase(screen, "Lobby");
+			await screen.setViewportSize({ width: 375, height: 720 });
+			await click(screen, "QR-Code vergrößern");
+			const popup = screen.getByRole("dialog");
+			await expect(popup).toBeVisible();
+			await expect(popup).toContainText(String(code));
+			expect((await popup.locator("svg").boundingBox())?.width).toBeGreaterThan(
+				310,
+			);
+			await screen.mouse.click(4, 4);
+			await expect(popup).toBeHidden();
+			await screen.setViewportSize({ width: 1280, height: 720 });
 			async function join() {
 				const context = await browser.newContext({
 					viewport: { width: 375, height: 760 },
@@ -86,8 +97,13 @@ for (const limited of [true, false])
 				const imps: number[] = [];
 				for (const [i, p] of pages.entries()) {
 					await phase(p, "Antworten");
+					await expect(p.locator(".secret")).not.toContainText(
+						/NUR FÜR DICH|Du spielst regulär/,
+					);
 					if (!limited)
-						await expect(p.locator(".secret h3")).toHaveText("Deine Frage");
+						await expect(p.locator(".secret h3")).toHaveText(
+							/^(Originalfrage|Ersatzfrage)$/,
+						);
 					if (
 						await p
 							.locator(".secret")
@@ -101,7 +117,9 @@ for (const limited of [true, false])
 					await click(p, "Antwort festlegen");
 					await expect(p.getByText("✓ Geheim" + i)).toBeVisible();
 					if (!limited)
-						await expect(p.locator(".secret h3")).toHaveText("Deine Frage");
+						await expect(p.locator(".secret h3")).toHaveText(
+							/^(Originalfrage|Ersatzfrage)$/,
+						);
 				}
 				expect(imps.length).toBe(round);
 				const marvin = pages[1].context();
@@ -131,9 +149,14 @@ for (const limited of [true, false])
 				await click(host, "Diskussion starten");
 				await click(host, "Abstimmung starten");
 				await phase(screen, "Abstimmung");
-				await expect(screen.locator(".bar svg")).toBeInViewport();
+				await expect(screen.locator(".qr-open svg")).toBeInViewport();
 				await expect(screen.locator("aside h3")).toBeInViewport();
-				await expect(screen.getByRole("button")).toHaveCount(1);
+				await expect(screen.getByRole("button")).toHaveCount(2);
+				await click(screen, "QR-Code vergrößern");
+				await expect(popup).toBeVisible();
+				await popup.locator("svg").click();
+				await expect(popup).toBeHidden();
+				await phase(screen, "Abstimmung");
 				expect(frame).not.toMatch(/Ersatzfrage|imps|votes/);
 				for (const [i, p] of pages.entries()) {
 					const targets = imps.filter((j) => i !== j);
@@ -164,6 +187,9 @@ for (const limited of [true, false])
 			}
 			await click(host, "Neues Spiel");
 			await phase(screen, "Lobby");
+			await click(screen, "QR-Code vergrößern");
+			await screen.keyboard.press("Escape");
+			await expect(popup).toBeHidden();
 			await Promise.all([...pages, screen].map((p) => p.close()));
 		},
 	);
