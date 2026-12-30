@@ -38,11 +38,17 @@ jobs:
           # A successful HTTP response may still serve the preceding release.
           bundle=$(grep -Eo '/assets/index-[A-Za-z0-9_-]+[.]js' dist/index.html | head -1)
           test -n "$bundle"
-          for attempt in {1..30}; do
-            if curl -fsS --max-time 8 "$BASE_URL/" | grep -Fq "$bundle"; then
-              break
+          # Check that several fresh requests can load both HTML and the exact client.
+          ready=0
+          for attempt in {1..40}; do
+            if curl -fsS --max-time 8 "$BASE_URL/" | grep -Fq "$bundle" &&
+               curl -fsS --compressed --max-time 10 "$BASE_URL$bundle" | cmp - "dist$bundle"; then
+              ready=$((ready+1))
+              if [ "$ready" -ge 5 ]; then break; fi
+            else
+              ready=0
             fi
-            if [ "$attempt" = 30 ]; then
+            if [ "$attempt" = 40 ]; then
               echo "Der neue Build ist noch nicht erreichbar."
               exit 1
             fi
