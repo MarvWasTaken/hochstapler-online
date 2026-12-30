@@ -123,9 +123,9 @@ test("Bluff nur gegen reguläre Spieler, Treffer und kumulierte Punkte", () => {
 		expect(r.scores[a]).toEqual({ bluffs: 3, hits: 1, points: 4 });
 		expect(r.scores[b].bluffs).toBe(0);
 		expect(() => act({ type: "vote", votes: [a] }, b)).toThrow();
-		s.players.forEach((x, i) =>
-			expect(x.total).toBe(before[i] + r.scores[x.id].points),
-		);
+		s.players.forEach((x, i) => {
+			expect(x.total).toBe(before[i] + r.scores[x.id].points);
+		});
 		act({ type: "rank" });
 		act({ type: "next" });
 	}
