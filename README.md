@@ -1,0 +1,69 @@
+# Hochstapler Online
+
+[Jetzt spielen](https://hochstapler-online.marvin-scholz95.workers.dev) · [Erster erfolgreicher Produktivtest](https://github.com/MarvWasTaken/hochstapler-online/actions/runs/52755114950)
+
+Ein deutschsprachiges Bluffspiel für private Gruppen ab drei Personen. Ein Gerät pro Person, optional ein gemeinsamer Bildschirm. Kein Konto, keine Installation und keine externen Schrift- oder QR-Dienste.
+
+## Spielen
+
+1. **Spiel erstellen** wählen. Zum Mitspielen einen Namen angeben. Ohne Namen moderiert der Host ausschließlich. Null Runden bedeutet unbegrenzt.
+2. Den Link teilen oder den QR-Code scannen. Alternativ über **Spiel beitreten** den sechsstelligen Code und einen eindeutigen Namen eingeben. Nur das separate Präsentationsfenster auf dem Fernseher zeigen. Die Host-Steuerung kann private Fragen und Rollen anzeigen.
+3. Pro Runde mindestens drei Personen und eine reguläre Mehrheit einplanen. Bei fünf Personen sind beispielsweise zwei Hochstapler möglich. Der Host wählt Modus, Reihenfolge und Fragesteller. Mit **Fragen vorbereiten** steht die Gruppe für diese Runde fest. Spätere Gäste warten bis zur nächsten Runde und beginnen bei null.
+4. Der Fragesteller schreibt eine Frage und im alternativen Modus eine zweite, ähnliche Frage. Wer die Fragen schreibt, kann in dieser Runde kein Hochstapler sein. Bei Delegation kann auch der mitspielende Host bluffen.
+5. Der Host startet. Alle sehen nur die eigene Rolle. Reguläre Spieler beantworten die Originalfrage. Hochstapler bekommen entweder die Alternative oder müssen völlig frei bluffen. Antworten sind nach Bestätigung endgültig.
+6. Nach der letzten Abgabe deckt der Host die Frage und die erste Antwort auf, danach einzeln alle weiteren. Diskutiert laut miteinander. Der Host eröffnet die geheime Wahl.
+7. Bei K Hochstaplern wählen reguläre Spieler K andere Personen, Hochstapler K−1 andere. Ein einzelner Hochstapler wählt zum Schein eine Person. Diese Stimme zählt nicht. Selbstwahl, Mehrfachwahl und Änderungen sind ausgeschlossen.
+8. Jede richtige Entlarvung zählt einen Punkt. Jeder Hochstapler erhält außerdem für jede reguläre Person, die ihn übersehen hat, einen Bluffpunkt. Beispiel mit sechs regulären Spielern und zwei Hochstaplern: Wer von zwei regulären Spielern gewählt wurde und den anderen Hochstapler trifft, erhält 4 + 1 = 5 Punkte.
+9. Nach der letzten Wahl erscheinen Rollen, Fragen, Antworten, Stimmen und Punkte. Gleichstände teilen den Rang, etwa 1, 1, 3. Bei festem Limit erscheint das Podest nach 30 Sekunden oder per Host-Klick. Sonst kann der Host nach der Wertung weiterspielen oder beenden. **Neues Spiel** behält Teilnehmer und Einstellungen und setzt die Wertung zurück.
+
+## Lokale Entwicklung
+
+Node.js 24 mit npm, Git und ein aktueller Browser werden benötigt. Alle Befehle im Projektverzeichnis ausführen.
+
+```sh
+npm ci
+npm run dev
+```
+
+Wrangler stellt den Vite-Build unter http://localhost:8787 bereit. Nach Änderungen am Frontend erneut `npm run build` ausführen. Für lokale Mehrspielertests getrennte Browserprofile verwenden. Ein QR-Code mit localhost funktioniert nur auf demselben Gerät. Für Smartphones im vertrauenswürdigen LAN `npm run dev -- --ip 0.0.0.0` verwenden und die Seite bereits am Host über dessen LAN-IP öffnen. Im öffentlichen Netz ausschließlich HTTPS verwenden.
+
+```sh
+npm run check
+npm run lint
+npm test
+npm run build
+npx playwright install --with-deps chromium
+npm run e2e
+```
+
+Vitest prüft Spielregeln und Zustandsübergänge. Playwright startet Wrangler bei Bedarf, öffnet unabhängige Chromium-Kontexte und prüft die Integration mit SQLite, WebSockets und gefilterten Präsentationsnachrichten. Das erste Spiel prüft Alibi, Rundenlimit und Gleichstand. Das zweite spielt zwei Runden mit Delegation, erneut ausgelosten Rollen bis der Host blufft, wechselnder Gruppengröße, verändertem K und manuellem Ende. Beide prüfen Reload und Neustart. Mit `BASE_URL=https://… npm run e2e` läuft derselbe Test gegen eine bereitgestellte Instanz und erzeugt echte, temporäre Lobbys. Optional wählt `CHROME` eine lokale Chromium-Binärdatei.
+
+## Architektur und Entscheidungen
+
+- `src/main.tsx` enthält Startseite, Steuerung, Spielergerät und Präsentation. React rendert Eingaben als Text. Die SVG-Illustration und Avatare sind lokal. Reines CSS in `src/style.css` hält die Anzahl der Build-Werkzeuge klein. Animationen beachten reduzierte Bewegung. Der App-Name steht in `src/game.ts` als `title`.
+- `src/game.ts` definiert Zod-Schemata, Zustände, Aktionen, Wertung und die Freigabe von Informationen. Änderungen an Regeln hier beginnen und mit `tests/game.test.ts` absichern. Eine neue Phase benötigt zusätzlich eine Anzeige in React und Testfälle für Rechte und ungültige Übergänge.
+- `src/worker.ts` bedient /api/*, alle anderen Pfade laufen über Workers Static Assets. POST /api/create reserviert einen zufälligen Code mit Kollisionsprüfung, POST /api/CODE/join vergibt eine Identität. Der Code adressiert ein Durable Object. Origin-Prüfung und Cloudflare Rate Limiting begrenzen Anfragen pro IP und Vorgang auf 30 je Minute und Standort. Das ist kein globales hartes Kontingent.
+- /api/CODE/live verwendet das WebSocket-Subprotokoll für ein zufälliges Sitzungstoken oder public. Kein Zugriffstoken steht im Link. Der Browser hält das Token im sessionStorage des Tabs. Ein separater Präsentationslink mit ?show=CODE nutzt grundsätzlich public und wird ohne opener geöffnet. Der Server verwirft Schreibversuche öffentlicher Verbindungen.
+- Die Sitzung wird beim Reload und nach Netzverlust wiederverwendet. Der Server erstellt für jede Verbindung einen eigenen Snapshot. Weder Tokens noch verdeckte Antworten oder fremde geheime Fragen werden mitgeschickt. Erst bei Auflösung werden Rollen und Stimmzettel veröffentlicht.
+- LOBBY oder ROUND_SETUP → QUESTION_SETUP → READY → ANSWERING → ANSWER_REVEAL → DISCUSSION → VOTING → ROUND_RESULTS → LEADERBOARD oder GAME_OVER. Auslosung und Start sind ein atomarer Übergang. Jeder Phasenwechsel und jedes Aufdecken erneuert eine Schritt-ID. Parallele Antworten und Stimmen im selben Schritt sind je Identität einmal möglich. Der letzte gültige Stimmzettel löst die Wertung aus.
+- Synchrone SQLite-Operationen serialisieren Änderungen. Der aktuelle JSON-Zustand und die abgeschlossene Runde werden gemeinsam gespeichert. WebSocket-Anhänge überstehen Hibernation. Nach 24 Stunden ohne Spielaktion löscht ein Alarm die Lobby samt Historie. Anpassen über TTL_HOURS in wrangler.jsonc. Namen, Fragen und Antworten sind während dieser Zeit gespeichert, auch nach einem Neustart in derselben Lobby. Keine vertraulichen persönlichen Inhalte eingeben.
+
+## Cloudflare und GitHub Actions
+
+`wrangler.jsonc` konfiguriert Worker, Static Assets, Rate Limiting, ROOMS und die SQLite-Migration v1. Für spätere Klassenänderungen weitere Migrationen anhängen. Ein Cloudflare-Konto mit aktiviertem workers.dev und GitHub Actions sind erforderlich. Unter Settings → Secrets and variables → Actions zwei Repository-Secrets setzen:
+
+- `CLOUDFLARE_ACCOUNT_ID` für das Zielkonto
+- `CLOUDFLARE_API_TOKEN` mit Workers Scripts Edit für dieses Konto
+
+Die Pipeline in .github/workflows/release.yml prüft Pushes und Pull Requests. Nur erfolgreiche Läufe auf main außerhalb von Pull Requests veröffentlichen über Wrangler. Danach folgen HTTP-Prüfung und zwei Produktivspiele. Ein fehlgeschlagener Nachtest markiert den Lauf rot, ein automatisches Rollback ist nicht eingerichtet. Bei Bedarf die letzte funktionierende Worker-Version im Dashboard wiederherstellen und die Kompatibilität der gespeicherten Zustände prüfen. Für manuelle Releases erst alle Prüfungen durchführen, dann `npx wrangler login` und `npx wrangler deploy`. Keine Zugangsdaten einchecken.
+
+### Kostenrahmen
+
+Laut [Workers-Limits](https://developers.cloudflare.com/workers/platform/limits/) umfasst Free 100.000 Worker-Anfragen täglich bei 10 ms CPU-Zeit pro Aufruf. [Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) umfasst bei SQLite 100.000 Anfragen, 13.000 GB-s, 5 Millionen gelesene und 100.000 geschriebene Zeilen pro Tag sowie 5 GB insgesamt. Hibernation reduziert Leerlaufkosten. Grenzwerte gelten kontoweit. Bei Überschreitung können Anfragen scheitern. Vor größerem Einsatz aktuelle Tarife und Dashboard prüfen. Die Konfiguration bucht keine Zusatzdienste.
+
+## Grenzen
+
+- Maximal 64 Teilnehmer, 31 Hochstapler und 999 feste Runden. Große Gruppen und viele Verbindungen hinter einer IP können an Limits stoßen. Keine Lastgarantie.
+- Bei Gerätewechsel oder endgültigem Schließen des Tabs gibt es keine Kontowiederherstellung. Bei längerem Ausfall einer Person kann der Host die laufende Runde ohne Wertung abbrechen und die Person vor der nächsten Vorbereitung entfernen. Entfernte Spieler verschwinden samt Punkten aus der aktuellen Tabelle. Keine automatische Host-Übergabe.
+- Jeder mit dem Code kann öffentliche Informationen sehen. Die App kann Schulterblicke, geteilte Geräte und absichtliche Weitergabe von Fragen nicht verhindern.
+- Automatisierte Browserprüfungen laufen in Chromium. Reale Fernseher, Kameras und mobile Safari-Versionen erfordern ergänzende Gerätetests.
