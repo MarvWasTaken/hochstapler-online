@@ -11,6 +11,40 @@ const params = new URLSearchParams(location.search),
 const link = location.origin + "/?code=" + code;
 const key = "room:" + code;
 const token = screenMode ? "public" : code && sessionStorage.getItem(key);
+type Seat = { room: string; name: string; secret: string; seen: number };
+const storageKey = "hochstapler:seats";
+function seats(): Seat[] {
+	try {
+		const list: Seat[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
+		return list.filter(
+			(x) => x.seen > Date.now() - 86400000 && /^[A-Z2-9]{6}$/.test(x.room),
+		);
+	} catch {
+		return [];
+	}
+}
+function saveSeats(list: Seat[]) {
+	try {
+		localStorage.setItem(storageKey, JSON.stringify(list.slice(0, 20)));
+	} catch {
+		/* Tab bleibt auch ohne dauerhaften Speicher nutzbar. */
+	}
+}
+function resume(x: Seat) {
+	sessionStorage.setItem("room:" + x.room, x.secret);
+	location.assign("/?code=" + x.room);
+}
+function Resume({ seat }: { seat: Seat }) {
+	return (
+		<button
+			className="secondary resume"
+			type="button"
+			onClick={() => resume(seat)}
+		>
+			Als {seat.name || "Host"} fortsetzen · {seat.room}
+		</button>
+	);
+}
 function Brand() {
 	return (
 		<header>
@@ -39,6 +73,8 @@ function Brand() {
 	);
 }
 function Options({ v }: { v?: View }) {
+	const [alternate, choose] = useState(!!v?.config.alternative);
+	const [open, toggle] = useState(false);
 	return (
 		<>
 			<label>
@@ -65,16 +101,33 @@ function Options({ v }: { v?: View }) {
 					/>
 				</label>
 			)}
-			<label>
-				Modus
+			<div>
+				<label htmlFor="mode">Modus</label>
+				<button
+					type="button"
+					className="help"
+					aria-expanded={open}
+					aria-controls="hint"
+					aria-label="Modus erklären"
+					onClick={() => toggle(!open)}
+				>
+					ⓘ
+				</button>
+				<div id="hint" hidden={!open} className="hint">
+					{alternate
+						? "Alle Hochstapler bekommen dieselbe alternative Frage. Die anderen sehen die Originalfrage. Wähle zwei ähnliche Fragen, damit die Antworten zusammenpassen."
+						: "Nur reguläre Spieler sehen die Frage. Hochstapler müssen ohne Hinweis eine glaubwürdige Antwort erfinden."}
+				</div>
 				<select
+					id="mode"
+					onChange={(e) => choose(e.target.value === "yes")}
 					name="alternative"
 					defaultValue={v?.config.alternative ? "yes" : "no"}
 				>
 					<option value="no">Ohne Frage</option>
 					<option value="yes">Alternative Frage</option>
 				</select>
-			</label>
+			</div>
 			<label>
 				Aufdecken
 				<select
@@ -94,6 +147,9 @@ const options = (d: FormData) => ({
 	shuffle: d.get("shuffle") === "yes",
 });
 function Landing() {
+	const [roomCode, inputCode] = useState(code);
+	const saved = seats();
+	const matches = saved.filter((x) => x.room === roomCode.toUpperCase());
 	const [mode, set] = useState(code ? "join" : ""),
 		[error, err] = useState(""),
 		[busy, wait] = useState(false);
@@ -103,6 +159,12 @@ function Landing() {
 			n = String(d.get("name")).trim(),
 			join = mode === "join";
 		const c = String(d.get("code")).trim().toUpperCase();
+		const existing =
+			join &&
+			matches.find(
+				(x) => x.name.normalize().toLowerCase() === n.normalize().toLowerCase(),
+			);
+		if (existing) return resume(existing);
 		wait(true);
 		try {
 			const result = (await fetch("/api/" + (join ? c + "/join" : "create"), {
@@ -128,6 +190,10 @@ function Landing() {
 				return;
 			}
 			const room = result.code || c;
+			saveSeats([
+				{ room, name: n, secret: result.token, seen: Date.now() },
+				...seats(),
+			]);
 			sessionStorage.setItem("room:" + room, result.token);
 			location.assign("/?code=" + room);
 		} catch {
@@ -148,6 +214,7 @@ function Landing() {
 						maxLength={6}
 						minLength={6}
 						defaultValue={code}
+						onChange={(e) => inputCode(e.target.value)}
 						pattern="[a-zA-Z0-9]{6}"
 					/>
 				</label>
@@ -173,10 +240,22 @@ function Landing() {
 					erlauben
 				</label>
 			)}
+			{mode === "join" &&
+				matches.map((x) => <Resume key={x.secret} seat={x} />)}
 			<strong>{error}</strong>
 			<button type="submit" disabled={busy}>
 				{mode === "join" ? "Beitreten" : "Lobby erstellen"}　→
 			</button>
+			{mode === "join" && (
+				<button
+					type="button"
+					className="secondary"
+					disabled={!/^[A-HJ-NP-Z2-9]{6}$/i.test(roomCode)}
+					onClick={() => location.assign("/?show=" + roomCode.toUpperCase())}
+				>
+					Nur zuschauen · Broadcast
+				</button>
+			)}
 		</form>
 	) : (
 		<main className="hero">
@@ -204,6 +283,7 @@ function Landing() {
 						Spiel beitreten　→
 					</button>
 				</div>
+				{saved[0] && <Resume seat={saved[0]} />}
 				<footer>♟　Ab 3 Spielern　　 ◷　5 Min. pro Runde</footer>
 			</div>
 			<Art />
@@ -353,12 +433,25 @@ function Live() {
 			w.onmessage = (e) => {
 				const value = JSON.parse(e.data);
 				if (value.error) return err(value.error);
+				if (!screenMode && token) {
+					const name =
+						value.players.find(
+							(x: View["players"][number]) => x.id === value.me,
+						)?.name || "";
+					saveSeats([
+						{ room: code, name, secret: token, seen: Date.now() },
+						...seats().filter((x) => x.secret !== token),
+					]);
+				}
 				info("");
 				update(value);
 			};
 			w.onclose = (e) => {
 				if (e.code === 4001) {
-					if (!screenMode) sessionStorage.removeItem(key);
+					if (!screenMode) {
+						sessionStorage.removeItem(key);
+						saveSeats(seats().filter((x) => x.secret !== token));
+					}
 					info("Sitzung beendet.");
 					update(undefined);
 					return;
@@ -367,8 +460,31 @@ function Live() {
 				timer = window.setTimeout(connect, 3000);
 			};
 		}
+		let hidden = 0;
+		function wake() {
+			if (document.visibilityState !== "visible") {
+				hidden = Date.now();
+				return;
+			}
+			if (
+				socket.current?.readyState === WebSocket.OPEN &&
+				Date.now() - hidden < 10000
+			)
+				return;
+			clearTimeout(timer);
+			const old = socket.current;
+			if (old) {
+				old.onclose = null;
+				old.onmessage = null;
+				old.close();
+			}
+			connect();
+		}
+		document.addEventListener("visibilitychange", wake);
 		connect();
 		return () => {
+			document.removeEventListener("visibilitychange", wake);
+			if (socket.current) socket.current.onclose = null;
 			clearTimeout(timer);
 			socket.current?.close();
 		};
@@ -396,6 +512,12 @@ function Live() {
 		});
 		previous.current = positions;
 	}, [view]);
+	useEffect(() => {
+		if (!screenMode || !view?.step) return;
+		const stage = document.querySelector(".screen section.card");
+		if (!stage) return;
+		stage.scrollTop = view.phase === "ANSWER_REVEAL" ? stage.scrollHeight : 0;
+	}, [view?.step, view?.phase]);
 	if (!view)
 		return (
 			<article>
@@ -589,35 +711,37 @@ function Live() {
 								)}
 						</>
 					)}
-					{!rank && v.q && <h3>{v.q}</h3>}
+					{!rank && v.q && <h3 className="question">{v.q}</h3>}
 					{!rank && r?.alt && <p>Alternative Frage · {r.alt}</p>}
-					{!rank &&
-						v.reveals.map((x) => (
-							<article key={x.id}>
-								<small>
-									{name(x.id)} {r?.imps.includes(x.id) && " · HOCHSTAPLER"}
-								</small>
-								<h3>{x.text}</h3>
-								{r && (
-									<div className="pop">
-										{
-											Object.entries(r.votes).filter(
-												([id, a]) =>
-													a.includes(x.id) &&
-													!(r.imps.length === 1 && r.imps.includes(id)),
-											).length
-										}{" "}
-										Stimmen · {r.scores[x.id].hits} Treffer ·{" "}
-										{r.scores[x.id].bluffs} getäuscht ·{" "}
-										<b>+{r.scores[x.id].points} P.</b>
-										<br />
-										{r.imps.length === 1 && r.imps.includes(x.id)
-											? "Alibi-Stimme"
-											: "Gewählt: " + r.votes[x.id].map(name).join(", ")}
-									</div>
-								)}
-							</article>
-						))}
+					<div className="answers">
+						{!rank &&
+							v.reveals.map((x) => (
+								<article key={x.id}>
+									<small>
+										{name(x.id)} {r?.imps.includes(x.id) && " · HOCHSTAPLER"}
+									</small>
+									<h3>{x.text}</h3>
+									{r && (
+										<div className="pop">
+											{
+												Object.entries(r.votes).filter(
+													([id, a]) =>
+														a.includes(x.id) &&
+														!(r.imps.length === 1 && r.imps.includes(id)),
+												).length
+											}{" "}
+											Stimmen · {r.scores[x.id].hits} Treffer ·{" "}
+											{r.scores[x.id].bluffs} getäuscht ·{" "}
+											<b>+{r.scores[x.id].points} P.</b>
+											<br />
+											{r.imps.length === 1 && r.imps.includes(x.id)
+												? "Alibi-Stimme"
+												: "Gewählt: " + r.votes[x.id].map(name).join(", ")}
+										</div>
+									)}
+								</article>
+							))}
+					</div>
 					{admin &&
 						f === "ANSWER_REVEAL" &&
 						(v.reveals.length < active.length
@@ -717,7 +841,8 @@ function Live() {
 				</section>
 				<aside className="card">
 					<h3>
-						{rank ? "Gesamtwertung" : "Spieler"} · {players.length}
+						{rank || screenMode ? "Gesamtwertung" : "Spieler"} ·{" "}
+						{players.length}
 					</h3>
 					{players.map((x, i) => (
 						<div
@@ -726,7 +851,7 @@ function Live() {
 							key={x.id + String(rank)}
 							style={{ animationDelay: i * 35 + "ms" }}
 						>
-							{rank && x.rank + "."}
+							{(rank || screenMode) && x.rank + "."}
 							<i
 								style={{
 									filter: "hue-rotate(" + x.avatar + "deg)",
@@ -765,7 +890,7 @@ function Live() {
 }
 createRoot(document.getElementById("root")!).render(
 	<>
-		<Brand />
+		{!screenMode && <Brand />}
 		{token ? <Live /> : <Landing />}
 	</>,
 );

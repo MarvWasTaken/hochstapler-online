@@ -13,6 +13,11 @@ for (const limited of [true, false])
 			const pages = [host];
 			await host.goto("/");
 			await click(host, "＋ Spiel erstellen");
+			await click(host, "Modus erklären");
+			await expect(host.locator("#hint")).toContainText("ohne Hinweis");
+			await host.locator("#mode").selectOption("yes");
+			await expect(host.locator("#hint")).toContainText("alternative Frage");
+			await host.locator("#mode").selectOption("no");
 			await host.locator("[name=name]").fill("P0");
 			if (limited) await host.locator("[name=limit]").fill("1");
 			await click(host, "Lobby erstellen →");
@@ -25,14 +30,18 @@ for (const limited of [true, false])
 					frame = String(e.payload);
 				}),
 			);
-			await screen.goto("/?show=" + code);
+			await screen.goto("/?code=" + code);
+			await click(screen, "Nur zuschauen · Broadcast");
 			await phase(screen, "Lobby");
 			async function join() {
-				const p = await browser.newPage({
+				const context = await browser.newContext({
 					viewport: { width: 375, height: 760 },
 				});
+				const p = await context.newPage();
 				await p.goto("/?code=" + code?.toLowerCase());
-				await p.locator("[name=name]").fill("P" + pages.length);
+				await p
+					.locator("[name=name]")
+					.fill(pages.length === 1 ? "Marvin" : "P" + pages.length);
 				pages.push(p);
 				await click(p, "Beitreten →");
 				await expect(p.locator(".person")).toHaveCount(pages.length);
@@ -49,7 +58,7 @@ for (const limited of [true, false])
 				for (let attempt = 0; ; attempt++) {
 					await host.locator("[name=k]").fill(String(round));
 					if (!limited) {
-						await host.locator("[name=ask]").selectOption({ label: "P1" });
+						await host.locator("[name=ask]").selectOption({ label: "Marvin" });
 						await host.locator("[name=alternative]").selectOption("yes");
 					}
 					await click(host, "Fragen vorbereiten");
@@ -80,6 +89,17 @@ for (const limited of [true, false])
 					await expect(p.getByText("✓ Geheim" + i)).toBeVisible();
 				}
 				expect(imps.length).toBe(round);
+				const marvin = pages[1].context();
+				const role = await pages[1].locator(".secret h3").innerText();
+				await pages[1].close();
+				pages[1] = await marvin.newPage();
+				await pages[1].goto(limited ? "/" : "/?code=" + code);
+				if (round === 2) {
+					await pages[1].locator("[name=name]").fill("marvin");
+					await click(pages[1], "Beitreten →");
+				} else await click(pages[1], "Als Marvin fortsetzen · " + code);
+				await expect(pages[1].locator(".secret h3")).toHaveText(role);
+				await expect(pages[1].locator(".person")).toHaveCount(pages.length);
 				await pages[1].reload();
 				await expect(pages[1].getByText("✓ Geheim1")).toBeVisible();
 				expect(frame).not.toContain("Geheim");
@@ -91,12 +111,17 @@ for (const limited of [true, false])
 				await click(host, "Diskussion starten");
 				await click(host, "Abstimmung starten");
 				await phase(screen, "Abstimmung");
+				await expect(screen.locator(".bar svg")).toBeInViewport();
+				await expect(screen.locator("aside h3")).toBeInViewport();
+				await expect(screen.getByRole("button")).toHaveCount(1);
 				expect(frame).not.toMatch(/Ersatzfrage|imps|votes/);
 				for (const [i, p] of pages.entries()) {
 					const targets = imps.filter((j) => i !== j);
 					if (!targets.length) targets.push(i === 0 ? 1 : 0);
 					for (const j of targets)
-						await p.getByLabel("P" + j, { exact: true }).check();
+						await p
+							.getByLabel(j === 1 ? "Marvin" : "P" + j, { exact: true })
+							.check();
 					await click(p, "Verbindlich abstimmen");
 				}
 				await phase(screen, "Auflösung");
