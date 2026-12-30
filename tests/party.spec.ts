@@ -157,7 +157,7 @@ for (const limited of [true, false])
 				await popup.locator("svg").click();
 				await expect(popup).toBeHidden();
 				await phase(screen, "Abstimmung");
-				expect(frame).not.toMatch(/Ersatzfrage|imps|votes/);
+				expect(frame).not.toMatch(/Originalfrage|Ersatzfrage|imps|votes/);
 				for (const [i, p] of pages.entries()) {
 					const targets = imps.filter((j) => i !== j);
 					if (!targets.length) targets.push(i === 0 ? 1 : 0);
@@ -168,6 +168,7 @@ for (const limited of [true, false])
 					await click(p, "Verbindlich abstimmen");
 				}
 				await phase(screen, "Auflösung");
+				await expect(screen.locator(".question")).toHaveText("Originalfrage");
 				if (!limited)
 					await expect(screen.getByText(/Alternative Frage/)).toBeVisible();
 				await click(host, limited ? "Zum Siegerpodest" : "Zur Rangliste");

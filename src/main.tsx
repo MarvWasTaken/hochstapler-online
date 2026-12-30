@@ -62,7 +62,8 @@ function Brand() {
 					Aufdecken. Alle antworten geheim und versuchen, unauffällig zu
 					bleiben.
 					<p>
-						Deckt die Antworten einzeln auf und diskutiert. Wählt dann so viele
+						Deckt die Antworten einzeln auf und diskutiert. Die Fragen
+						erscheinen erst nach der Abstimmung. Wählt dann so viele
 						Verdächtige, wie es Hochstapler gibt. Hochstapler wählen einen
 						weniger. Ein einzelner Hochstapler gibt eine Alibi-Stimme ab.
 					</p>

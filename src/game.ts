@@ -318,7 +318,7 @@ export function snapshot(s: State, p = "", online: string[] = []) {
 			answered: !!r?.answers[x.id],
 		})),
 		ask: r?.ask,
-		q: r && s.shown ? r.q : undefined,
+		q: done ? r?.q : undefined,
 		reveals:
 			r?.order.slice(0, s.shown).map((i) => ({ id: i, text: r.answers[i] })) ??
 			[],
@@ -328,7 +328,7 @@ export function snapshot(s: State, p = "", online: string[] = []) {
 			r?.order.includes(p) && r.imps.length && !done
 				? {
 						imp: hidden ? undefined : imp,
-						q: imp ? r.alt : r.q,
+						q: f === "ANSWERING" ? (imp ? r.alt : r.q) : undefined,
 						answer: r.answers[p],
 						votes: r.votes[p],
 						needed: hidden ? undefined : allowance(r, p),

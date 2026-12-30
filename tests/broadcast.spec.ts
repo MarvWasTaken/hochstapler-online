@@ -25,7 +25,7 @@ test("Zehn vollständige Antworten ohne Scrollen", async ({ page }) => {
 					admin: false,
 					count: 1,
 					config: { k: 4, limit: 0 },
-					q: "Frage ".repeat(50),
+					q: phase === "ROUND_RESULTS" ? "Frage ".repeat(50) : undefined,
 					voted: 5,
 					reveals: reveals.slice(0, count),
 					result:

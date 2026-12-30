@@ -158,3 +158,26 @@ test("Alternative Fragen verbergen Rolle und Stimmenzahl bis zur ersten Aufdecku
 		expect(snapshot(s, id).private?.imp).toBe(s.round?.imps.includes(id));
 	expect(snapshot(s).private).toBeUndefined();
 });
+test("Fragen erscheinen erst nach der letzten Stimme", () => {
+	const { s, ids, start, act } = game(1);
+	start();
+	const imp = s.round!.imps[0];
+	function checkHidden() {
+		for (const id of ["", ...ids])
+			expect(JSON.stringify(snapshot(s, id))).not.toMatch(/Original|Andere/);
+	}
+	for (const id of ids) act({ type: "answer", answer: "Text" }, id);
+	for (const _ of ids) {
+		act({ type: "reveal" });
+		checkHidden();
+	}
+	act({ type: "discuss" });
+	checkHidden();
+	act({ type: "poll" });
+	for (const id of ids) {
+		checkHidden();
+		act({ type: "vote", votes: [id === imp ? ids[1] : imp] }, id);
+	}
+	expect(snapshot(s).q).toBe("Original");
+	expect(snapshot(s).result?.alt).toBe("Andere");
+});
