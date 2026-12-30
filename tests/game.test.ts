@@ -1,3 +1,4 @@
+import { pairs } from "../src/pairs";
 import { test, expect } from "vitest";
 import {
 	lobby,
@@ -180,4 +181,41 @@ test("Fragen erscheinen erst nach der letzten Stimme", () => {
 	}
 	expect(snapshot(s).q).toBe("Original");
 	expect(snapshot(s).result?.alt).toBe("Andere");
+});
+test("100 verschiedene Paare, alle 200 Fragen eindeutig und gültig", () => {
+	expect(pairs).toHaveLength(100);
+	expect(new Set(pairs.flat()).size).toBe(200);
+	for (const q of pairs.flat()) expect(q).toMatch(/^.{1,299}\?$/);
+});
+test("Auslosung bleibt privat, mischt erst nach 100 Ziehungen neu und ist optional", () => {
+	const { s, act, setup, ids } = game();
+	const random = { ...setup, ask: "random" };
+	const seen = new Set();
+	expect(() => act(random, ids[2])).toThrow();
+	expect(() => act({ ...random, alternative: false })).toThrow();
+	for (let n = 0; n < 100; n++) {
+		act(random);
+		expect(s.phase).toBe("READY");
+		const r = s.round!;
+		const index = pairs.findIndex(
+			(pair) => pair.includes(r.q) && pair.includes(r.alt) && r.q !== r.alt,
+		);
+		expect(index).toBeGreaterThanOrEqual(0);
+		seen.add(index);
+		const host = JSON.stringify(snapshot(s, s.host));
+		expect(host).not.toContain(r.q);
+		expect(host).not.toContain(r.alt);
+		expect(host).not.toContain("deck");
+		act({ type: "start" });
+		expect(
+			ids.filter((id) => snapshot(s, id).private?.q === r.alt),
+		).toHaveLength(2);
+		act({ type: "abort" });
+	}
+	expect(seen.size).toBe(100);
+	act(random);
+	expect(s.deck).toHaveLength(99);
+	act({ type: "abort" });
+	act(setup);
+	expect(s.phase).toBe("QUESTION_SETUP");
 });

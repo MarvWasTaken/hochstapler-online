@@ -56,11 +56,11 @@ function Brand() {
 			<details>
 				<summary>ⓘ　Spielregeln</summary>
 				<article>
-					<h2>So geht’s</h2>Ab drei Personen. Eine Person stellt die Frage und
-					kann dabei selbst regulär mitspielen. Hochstapler bekommen eine andere
-					Frage oder gar keine. Bei zwei Fragen erfahrt ihr eure Rolle erst beim
-					Aufdecken. Alle antworten geheim und versuchen, unauffällig zu
-					bleiben.
+					<h2>So geht’s</h2>Ab drei Personen. Ihr könnt ein Fragenpaar auslosen
+					lassen oder eigene Fragen stellen. Wer die Fragen schreibt, kann dabei
+					selbst regulär mitspielen. Hochstapler bekommen eine andere Frage oder
+					gar keine. Bei zwei Fragen erfahrt ihr eure Rolle erst beim Aufdecken.
+					Alle antworten geheim und versuchen, unauffällig zu bleiben.
 					<p>
 						Deckt die Antworten einzeln auf und diskutiert. Die Fragen
 						erscheinen erst nach der Abstimmung. Wählt dann so viele
@@ -76,6 +76,7 @@ function Brand() {
 	);
 }
 function Options({ v }: { v?: View }) {
+	const [random, draw] = useState(false);
 	const [alternate, choose] = useState(!!v?.config.alternative);
 	const [open, toggle] = useState(false);
 	return (
@@ -105,31 +106,53 @@ function Options({ v }: { v?: View }) {
 				</label>
 			)}
 			<div>
-				<label htmlFor="mode">Modus</label>
-				<button
-					type="button"
-					className="help"
-					aria-expanded={open}
-					aria-controls="hint"
-					aria-label="Modus erklären"
-					onClick={() => toggle(!open)}
-				>
-					ⓘ
-				</button>
-				<div id="hint" hidden={!open} className="hint">
-					{alternate
-						? "Alle Hochstapler bekommen dieselbe alternative Frage. Die anderen sehen die Originalfrage. Erst beim Aufdecken der ersten Antwort erfährt jeder seine Rolle."
-						: "Nur reguläre Spieler sehen die Frage. Hochstapler müssen ohne Hinweis eine glaubwürdige Antwort erfinden."}
-				</div>
-				<select
-					id="mode"
-					onChange={(e) => choose(e.target.value === "yes")}
-					name="alternative"
-					defaultValue={v?.config.alternative ? "yes" : "no"}
-				>
-					<option value="no">Ohne Frage</option>
-					<option value="yes">Alternative Frage</option>
-				</select>
+				{v && (
+					<label className="source">
+						Fragen für diese Runde
+						<select
+							name="source"
+							value={random ? "random" : "manual"}
+							onChange={(e) => draw(e.target.value === "random")}
+						>
+							<option value="manual">Selbst schreiben oder delegieren</option>
+							<option value="random">Zufälliges Fragenpaar · 100 Paare</option>
+						</select>
+					</label>
+				)}
+				{random ? (
+					<div className="hint">
+						Zwei passende Fragen werden geheim ausgelost. Alle können
+						Hochstapler sein, auch der mitspielende Host.
+					</div>
+				) : (
+					<>
+						<label htmlFor="mode">Modus</label>
+						<button
+							type="button"
+							className="help"
+							aria-expanded={open}
+							aria-controls="hint"
+							aria-label="Modus erklären"
+							onClick={() => toggle(!open)}
+						>
+							ⓘ
+						</button>
+						<div id="hint" hidden={!open} className="hint">
+							{alternate
+								? "Alle Hochstapler bekommen dieselbe alternative Frage. Die anderen sehen die Originalfrage. Erst beim Aufdecken der ersten Antwort erfährt jeder seine Rolle."
+								: "Nur reguläre Spieler sehen die Frage. Hochstapler müssen ohne Hinweis eine glaubwürdige Antwort erfinden."}
+						</div>
+						<select
+							id="mode"
+							onChange={(e) => choose(e.target.value === "yes")}
+							name="alternative"
+							defaultValue={v?.config.alternative ? "yes" : "no"}
+						>
+							<option value="no">Ohne Frage</option>
+							<option value="yes">Alternative Frage</option>
+						</select>
+					</>
+				)}
 			</div>
 			<label>
 				Aufdecken
@@ -141,12 +164,36 @@ function Options({ v }: { v?: View }) {
 					<option value="no">Nach Beitritt</option>
 				</select>
 			</label>
+			{v &&
+				(random ? (
+					<>
+						<input type="hidden" name="ask" value="random" />
+						<button type="submit">Fragenpaar auslosen</button>
+					</>
+				) : (
+					<>
+						<label>
+							Fragesteller
+							<select name="ask">
+								<option value={v.host}>Ich selbst</option>
+								{v.players
+									.filter((x) => x.id !== v.me)
+									.map((x) => (
+										<option key={x.id} value={x.id}>
+											{x.name}
+										</option>
+									))}
+							</select>
+						</label>
+						<button type="submit">Fragen vorbereiten</button>
+					</>
+				))}
 		</>
 	);
 }
 const options = (d: FormData) => ({
 	k: Number(d.get("k")),
-	alternative: d.get("alternative") === "yes",
+	alternative: d.get("source") === "random" || d.get("alternative") === "yes",
 	shuffle: d.get("shuffle") === "yes",
 });
 function Landing() {
@@ -650,20 +697,6 @@ function Live() {
 								}))}
 							>
 								<Options v={v} />
-								<label>
-									Fragesteller
-									<select name="ask">
-										<option value={v.host}>Ich selbst</option>
-										{players
-											.filter((x) => x.id !== me)
-											.map((x) => (
-												<option key={x.id} value={x.id}>
-													{x.name}
-												</option>
-											))}
-									</select>
-								</label>
-								<button type="submit">Fragen vorbereiten</button>
 							</form>
 						) : (
 							<h3>Wartet auf den Host. Ab drei Spielern geht’s los!</h3>

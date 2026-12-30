@@ -1,3 +1,4 @@
+import { pairs } from "./pairs";
 import { z } from "zod";
 export const title = "Hochstapler Online";
 export const minimum = 3;
@@ -34,7 +35,10 @@ export const create = settings.extend({
 export const join = z.object({ name });
 const question = z.string().trim().min(1).max(300);
 const action = z.discriminatedUnion("type", [
-	settings.extend({ type: z.literal("setup"), ask: id }),
+	settings.extend({
+		type: z.literal("setup"),
+		ask: z.union([id, z.literal("random")]),
+	}),
 	z.object({
 		type: z.literal("questions"),
 		q: question,
@@ -99,6 +103,7 @@ export function lobby(config: z.infer<typeof create>) {
 		count: 0,
 		round: undefined as Round | undefined,
 		shown: 0,
+		deck: [] as number[],
 	};
 	if (config.host) add(s, config.host, host);
 	return s;
@@ -129,7 +134,7 @@ export function add(s: State, n: string, p = uuid() as string) {
 	s.tokens[token] = p;
 	return token;
 }
-function shuffle(ids: string[]) {
+function shuffle<T>(ids: readonly T[]) {
 	const a = [...ids];
 	for (let i = a.length - 1; i > 0; i--) {
 		const j = Math.floor(
@@ -214,7 +219,8 @@ export function play(s: State, p: string, step: string, a: Action) {
 				order.length >= minimum && order.length > 2 * a.k,
 				"Mindestens drei Spieler und eine reguläre Mehrheit erforderlich.",
 			);
-			ensure(a.ask === p || order.includes(a.ask));
+			const automatic = a.ask === "random";
+			ensure(automatic ? a.alternative : a.ask === p || order.includes(a.ask));
 			Object.assign(c, {
 				k: a.k,
 				alternative: a.alternative,
@@ -232,7 +238,16 @@ export function play(s: State, p: string, step: string, a: Action) {
 				scores: {},
 			};
 			s.shown = 0;
-			go("QUESTION_SETUP");
+			if (automatic) {
+				// Existing rooms created before the deck was introduced have no deck yet.
+				if (!s.deck?.length) s.deck = shuffle(pairs.map((_, index) => index));
+				const index = s.deck.pop();
+				ensure(index !== undefined);
+				const [q, alt] = shuffle(pairs[index]);
+				s.round.q = q;
+				s.round.alt = alt;
+				go("READY");
+			} else go("QUESTION_SETUP");
 			break;
 		}
 		case "start":
@@ -289,6 +304,7 @@ export function play(s: State, p: string, step: string, a: Action) {
 			ensure(f === "GAME_OVER");
 			s.round = undefined;
 			s.count = 0;
+			s.deck = [];
 			for (const x of s.players)
 				Object.assign(x, { total: 0, hits: 0, bluffs: 0 });
 			go("LOBBY");

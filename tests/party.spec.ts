@@ -191,6 +191,39 @@ for (const limited of [true, false])
 			await click(screen, "QR-Code vergrößern");
 			await screen.keyboard.press("Escape");
 			await expect(popup).toBeHidden();
+			if (limited) {
+				await host.locator("[name=source]").selectOption("random");
+				await click(host, "Fragenpaar auslosen");
+				await phase(host, "Startklar");
+				await click(host, "Runde starten");
+				await phase(screen, "Antworten");
+				const prompts = new Set<string>();
+				for (const [i, p] of pages.entries()) {
+					await phase(p, "Antworten");
+					prompts.add(await p.locator(".secret h3").innerText());
+					await p.locator("[name=answer]").fill("Test" + i);
+					await click(p, "Antwort festlegen");
+				}
+				expect(prompts.size).toBe(2);
+				await click(host, "Erste Antwort aufdecken");
+				for (let i = 1; i < pages.length; i++) {
+					await expect(host.locator(".answers article")).toHaveCount(i);
+					await click(host, "Nächste Antwort");
+				}
+				await click(host, "Diskussion starten");
+				await click(host, "Abstimmung starten");
+				await phase(screen, "Abstimmung");
+				for (const q of prompts) expect(frame).not.toContain(q);
+				for (const p of pages) {
+					await p.locator("[name=votes]").first().check();
+					await click(p, "Verbindlich abstimmen");
+				}
+				await phase(screen, "Auflösung");
+				for (const q of prompts)
+					await expect(screen.locator("section.card")).toContainText(q);
+				await click(host, "Zum Siegerpodest");
+				await phase(screen, "Spielende");
+			}
 			await Promise.all([...pages, screen].map((p) => p.close()));
 		},
 	);

@@ -693,3 +693,7 @@ strong:not(:empty) {
 		grid-column: span 2;
 	}
 }
+.source {
+	display: block;
+	margin-bottom: 16px;
+}
