@@ -542,3 +542,154 @@ strong:not(:empty) {
 	border-radius: 2%;
 	animation: pop 0.22s ease-out both;
 }
+
+/* Keep the question, revealed answers and scoreboard in the same viewport. */
+.screen.compact {
+	display: grid;
+	height: 100dvh;
+	padding: 1.5dvh 0;
+	grid-template-columns: minmax(0, 1fr) 26%;
+	grid-template-rows: auto auto minmax(0, 1fr);
+	gap: 0.6dvh 1vw;
+	font-size: min(2.3dvh, 1.55vw);
+}
+.compact .layout {
+	display: contents;
+}
+.compact .bar {
+	grid-area: 1 / 2 / 3 / 3;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0.25em;
+	padding: 0.45em;
+	text-align: center;
+	background: #231f39;
+	border-radius: 0.8em;
+}
+.compact .bar .qr-open {
+	grid-area: 1 / 2 / 3 / 3;
+	width: min(12dvh, 9vw);
+}
+.compact .bar h2 {
+	font-size: 1.5em;
+	margin: 0;
+}
+.compact .bar > .secondary {
+	font-size: 0.85em;
+	padding: 0.35em;
+}
+.compact > small {
+	align-self: end;
+	font-size: 1em;
+}
+.compact > h2 {
+	font-size: 2em;
+	line-height: 1;
+	margin: 0;
+}
+.compact .card {
+	min-height: 0;
+	align-self: stretch;
+	overflow: auto;
+	padding: 1vmin;
+	line-height: 1.13;
+	border-radius: 1.6vmin;
+	animation: none;
+}
+.compact section.card {
+	grid-area: 3 / 1;
+	padding: 1vmin;
+}
+.compact aside {
+	grid-area: 3 / 2;
+}
+.compact .person {
+	font-size: 1em;
+	gap: 0.35em;
+	padding: 0.4em 0;
+	animation: none;
+}
+.compact .person span {
+	min-width: 0;
+}
+.compact .person i {
+	width: 1.5em;
+	height: 1.55em;
+	font-size: 1em;
+}
+.compact .person b {
+	white-space: nowrap;
+}
+.compact .answers {
+	grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
+	gap: 0.38em;
+}
+.compact .answers article {
+	padding: 0.38em 0.6em;
+	border-radius: 0.55em;
+	min-width: 0;
+	animation: answer-in 0.26s ease-out;
+}
+.compact .answers small {
+	display: block;
+	letter-spacing: 0.04em;
+	font-size: 0.73em;
+	margin-bottom: 0.16em;
+}
+.compact .answers h3 {
+	margin: 0;
+	font-size: 1em;
+}
+.compact .pop {
+	font-size: 0.75em;
+	margin-top: 0.25em;
+	animation: answer-in 0.3s ease-out;
+}
+.compact section.card > h3,
+.compact aside h3 {
+	margin: 0.25em 0;
+	font-size: 1em;
+}
+.compact section.card > .question {
+	position: static;
+	margin: 0 0 0.4em;
+	padding: 0;
+	font-size: 1.22em;
+}
+.compact section.card > p {
+	margin: 0 0 0.4em;
+	font-size: 0.9em;
+}
+.compact progress {
+	display: block;
+	margin: 0;
+	height: 0.5em;
+}
+@keyframes answer-in {
+	from {
+		opacity: 0;
+	}
+}
+@media (orientation: portrait) {
+	.screen.compact {
+		grid-template-columns: minmax(0, 1fr) 42%;
+		grid-template-rows: auto auto minmax(0, 1fr) 19dvh;
+		font-size: 2.6vw;
+	}
+	.compact .bar .qr-open {
+		width: 16vw;
+	}
+	.compact section.card {
+		grid-area: 3 / 1 / 4 / 3;
+	}
+	.compact aside {
+		grid-area: 4 / 1 / 5 / 3;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		column-gap: 1em;
+		align-content: center;
+	}
+	.compact aside h3 {
+		grid-column: span 2;
+	}
+}

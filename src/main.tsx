@@ -1,3 +1,4 @@
+import { useBroadcastLayout } from "./broadcast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { QRCodeSVG } from "qrcode.react";
@@ -541,12 +542,7 @@ function Live() {
 		});
 		previous.current = positions;
 	}, [view]);
-	useEffect(() => {
-		if (!screenMode || !view?.step) return;
-		const stage = document.querySelector(".screen section.card");
-		if (!stage) return;
-		stage.scrollTop = view.phase === "ANSWER_REVEAL" ? stage.scrollHeight : 0;
-	}, [view?.step, view?.phase]);
+	const compact = useBroadcastLayout(screenMode ? view : undefined);
 	if (!view)
 		return (
 			<article>
@@ -579,7 +575,7 @@ function Live() {
 		};
 	}
 	return (
-		<main className={screenMode ? "screen" : ""}>
+		<main className={compact ? "screen compact" : screenMode ? "screen" : ""}>
 			{(status || error) && <strong role="alert">{status || error}</strong>}
 			<section className="bar">
 				<div>

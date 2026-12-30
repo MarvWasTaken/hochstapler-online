@@ -67,3 +67,9 @@ Laut [Workers-Limits](https://developers.cloudflare.com/workers/platform/limits/
 - Nach dem Schließen des Tabs im selben Browser **Als … fortsetzen** wählen oder erneut Code und Namen eingeben. Bei Gerätewechsel, gelöschten Browserdaten oder nach Ende einer privaten Sitzung gibt es keine Kontowiederherstellung. Wer das gleiche Browserprofil nutzt, kann gespeicherte Plätze übernehmen. Auf geteilten Geräten ein eigenes Profil verwenden. Bei längerem Ausfall einer Person kann der Host die laufende Runde ohne Wertung abbrechen und die Person vor der nächsten Vorbereitung entfernen. Entfernte Spieler verschwinden samt Punkten aus der aktuellen Tabelle. Keine automatische Host-Übergabe.
 - Jeder mit dem Code kann öffentliche Informationen sehen. Die App kann Schulterblicke, geteilte Geräte und absichtliche Weitergabe von Fragen nicht verhindern.
 - Automatisierte Browserprüfungen laufen in Chromium. Reale Fernseher, Kameras und mobile Safari-Versionen erfordern ergänzende Gerätetests.
+
+## Broadcast mit bis zu zehn Antworten
+
+Von der ersten Aufdeckung bis zur Rundenauflösung misst die Präsentation den verfügbaren Platz und die tatsächlichen Textumbrüche. Sie wählt ein Spaltenraster und die größte darin passende Schrift innerhalb der vorgesehenen Größen. Änderungen am Fenster, Vollbild und nachgeladene Schriftarten lösen eine neue Messung aus. Kein Antworttext wird gekürzt. Bei langen Texten auf kleinen Displays kann die Schrift entsprechend klein ausfallen. Ab elf aufgedeckten Antworten bleibt die scrollbare Darstellung erhalten.
+
+Der Layouttest in `tests/broadcast.spec.ts` spielt synthetische öffentliche WebSocket-Nachrichten ein. Er prüft bis zu zehn Antworten mit jeweils 160 Zeichen ohne Leerzeichen auf fünf Bildschirmgrößen sowie Diskussion, Wahl und Auflösung. Die separaten Multiplayer-Tests verwenden echte Lobbys.
