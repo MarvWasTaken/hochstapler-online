@@ -335,6 +335,8 @@ function Points({ n }: { n: number }) {
 	);
 }
 function Live() {
+	const previous = useRef(new Map<string, number>());
+
 	const socket = useRef<WebSocket | null>(null);
 	const [view, update] = useState<View>(),
 		[status, info] = useState("Verbinde …"),
@@ -371,6 +373,29 @@ function Live() {
 			socket.current?.close();
 		};
 	}, []);
+	useEffect(() => {
+		if (!view) return;
+		const positions = new Map<string, number>();
+		document.querySelectorAll<HTMLElement>("[data-player]").forEach((el, i) => {
+			const id = el.dataset.player || "";
+			const from = previous.current.get(id);
+			positions.set(id, i);
+			if (
+				from !== undefined &&
+				from !== i &&
+				!matchMedia("(prefers-reduced-motion: reduce)").matches
+			) {
+				el.animate(
+					[
+						{ transform: "translateY(" + (from - i) * el.offsetHeight + "px)" },
+						{ transform: "translateY(0)" },
+					],
+					{ duration: 420, easing: "ease-out" },
+				);
+			}
+		});
+		previous.current = positions;
+	}, [view]);
 	if (!view)
 		return (
 			<article>
@@ -453,7 +478,9 @@ function Live() {
 				)}
 			</section>
 			<small>
-				{rank || r ? v.count + " Runden gespielt" : "Runde " + (v.count + 1)}
+				{rank || r
+					? v.count + (v.count === 1 ? " Runde gespielt" : " Runden gespielt")
+					: "Runde " + (v.count + 1)}
 				{v.config.limit ? " / " + v.config.limit : ""}　·　{v.config.k}{" "}
 				Hochstapler
 			</small>
@@ -695,6 +722,7 @@ function Live() {
 					{players.map((x, i) => (
 						<div
 							className="person"
+							data-player={x.id}
 							key={x.id + String(rank)}
 							style={{ animationDelay: i * 35 + "ms" }}
 						>

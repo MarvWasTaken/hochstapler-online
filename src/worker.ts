@@ -75,6 +75,14 @@ export class Room extends DurableObject<Env> {
 			.toArray()[0];
 		return row ? (JSON.parse(String(row.value)) as State) : undefined;
 	}
+	deadline(s: State) {
+		return (
+			s.updated +
+			(s.phase === "ROUND_RESULTS" && s.config.limit === s.count
+				? 30000
+				: Number(this.env.TTL_HOURS) * 3600000)
+		);
+	}
 	save(s: State, archive = false) {
 		s.updated = Date.now();
 		this.ctx.storage.transactionSync(() => {
@@ -90,15 +98,18 @@ export class Room extends DurableObject<Env> {
 					JSON.stringify({ ...s.round, number: s.count, config: s.config }),
 				);
 		});
-		this.ctx.storage.setAlarm(s.updated + Number(this.env.TTL_HOURS) * 3600000);
+		this.ctx.storage.setAlarm(this.deadline(s));
 		this.broadcast(s);
 	}
 	async alarm() {
 		const s = this.read();
-		if (s && s.updated + Number(this.env.TTL_HOURS) * 3600000 > Date.now())
-			return this.ctx.storage.setAlarm(
-				s.updated + Number(this.env.TTL_HOURS) * 3600000,
-			);
+		if (s && this.deadline(s) > Date.now())
+			return this.ctx.storage.setAlarm(this.deadline(s));
+		if (s && s.phase === "ROUND_RESULTS" && s.config.limit === s.count) {
+			play(s, s.host, s.step, { type: "rank" });
+			this.save(s);
+			return;
+		}
 		for (const w of this.ctx.getWebSockets()) w.close(4001, "Abgelaufen");
 		await this.ctx.storage.deleteAll();
 	}
