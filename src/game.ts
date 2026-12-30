@@ -20,7 +20,7 @@ export const message=z.object({step:id,action})
 export type Action=z.infer<typeof action>
 type Player={id:string,name:string,avatar:number,total:number,bluffs:number,hits:number}
 type Round={id:string,ask:string,q:string,alt:string,order:string[],imps:string[],answers:Record<string,string>,votes:Record<string,string[]>,scores:Record<string,{hits:number,bluffs:number,points:number}>}
-const uuid=()=>crypto.randomUUID()
+const uuid=():string=>crypto.randomUUID()
 export function ensure(ok:unknown,msg='Aktion nicht möglich.'):asserts ok {if(!ok)throw new Error(msg)}
 export function lobby(config:z.infer<typeof create>){
 const host=uuid()
