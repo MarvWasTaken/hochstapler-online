@@ -70,7 +70,10 @@ for (const limited of [true, false])
 					if (
 						limited ||
 						round === 2 ||
-						(await host.getByText("Du bist Hochstapler").count())
+						(await host
+							.locator(".secret")
+							.filter({ hasText: "Ersatzfrage" })
+							.count())
 					)
 						break;
 					expect(attempt).toBeLessThan(30);
@@ -83,10 +86,22 @@ for (const limited of [true, false])
 				const imps: number[] = [];
 				for (const [i, p] of pages.entries()) {
 					await phase(p, "Antworten");
-					if (await p.getByText("Du bist Hochstapler").count()) imps.push(i);
+					if (!limited)
+						await expect(p.locator(".secret h3")).toHaveText("Deine Frage");
+					if (
+						await p
+							.locator(".secret")
+							.filter({
+								hasText: limited ? "Du bist Hochstapler" : "Ersatzfrage",
+							})
+							.count()
+					)
+						imps.push(i);
 					await p.locator("[name=answer]").fill("Geheim" + i);
 					await click(p, "Antwort festlegen");
 					await expect(p.getByText("✓ Geheim" + i)).toBeVisible();
+					if (!limited)
+						await expect(p.locator(".secret h3")).toHaveText("Deine Frage");
 				}
 				expect(imps.length).toBe(round);
 				const marvin = pages[1].context();
@@ -104,6 +119,11 @@ for (const limited of [true, false])
 				await expect(pages[1].getByText("✓ Geheim1")).toBeVisible();
 				expect(frame).not.toContain("Geheim");
 				await click(host, "Erste Antwort aufdecken");
+				for (const [i, p] of pages.entries())
+					await expect(p.locator(".secret h3")).toHaveText(
+						imps.includes(i) ? "Du bist Hochstapler" : "Du spielst regulär",
+					);
+				await expect(screen.locator(".secret")).toHaveCount(0);
 				for (let i = 1; i < pages.length; i++) {
 					await expect(host.locator("section.card article")).toHaveCount(i);
 					await click(host, "Nächste Antwort");

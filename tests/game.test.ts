@@ -143,3 +143,18 @@ test("Alibi, Gleichstand und Reset", () => {
 	act({ type: "reset" });
 	expect(s.players.every((x) => !x.total)).toBe(true);
 });
+test("Alternative Fragen verbergen Rolle und Stimmenzahl bis zur ersten Aufdeckung", () => {
+	const { s, ids, start, act } = game();
+	start();
+	for (const id of ids) {
+		act({ type: "answer", answer: "Test" }, id);
+		const own = JSON.parse(JSON.stringify(snapshot(s, id))).private;
+		expect(own).not.toHaveProperty("imp");
+		expect(own).not.toHaveProperty("needed");
+		expect(own.q).toBe(s.round?.imps.includes(id) ? "Andere" : "Original");
+	}
+	act({ type: "reveal" });
+	for (const id of ids)
+		expect(snapshot(s, id).private?.imp).toBe(s.round?.imps.includes(id));
+	expect(snapshot(s).private).toBeUndefined();
+});

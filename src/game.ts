@@ -301,6 +301,7 @@ export function snapshot(s: State, p = "", online: string[] = []) {
 		done = ["ROUND_RESULTS", "LEADERBOARD", "GAME_OVER"].includes(f);
 	const sorted = [...s.players].sort((a, b) => b.total - a.total);
 	const imp = r?.imps.includes(p);
+	const hidden = s.config.alternative && f === "ANSWERING";
 	return {
 		phase: f,
 		step: s.step,
@@ -326,11 +327,11 @@ export function snapshot(s: State, p = "", online: string[] = []) {
 		private:
 			r?.order.includes(p) && r.imps.length && !done
 				? {
-						imp,
+						imp: hidden ? undefined : imp,
 						q: imp ? r.alt : r.q,
 						answer: r.answers[p],
 						votes: r.votes[p],
-						needed: allowance(r, p),
+						needed: hidden ? undefined : allowance(r, p),
 					}
 				: undefined,
 	};

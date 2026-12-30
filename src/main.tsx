@@ -57,8 +57,9 @@ function Brand() {
 				<article>
 					<h2>So geht’s</h2>Ab drei Personen. Eine Person stellt die Frage und
 					kann dabei selbst regulär mitspielen. Hochstapler bekommen eine andere
-					Frage oder gar keine. Alle antworten geheim und versuchen, unauffällig
-					zu bleiben.
+					Frage oder gar keine. Bei zwei Fragen erfahrt ihr eure Rolle erst beim
+					Aufdecken. Alle antworten geheim und versuchen, unauffällig zu
+					bleiben.
 					<p>
 						Deckt die Antworten einzeln auf und diskutiert. Wählt dann so viele
 						Verdächtige, wie es Hochstapler gibt. Hochstapler wählen einen
@@ -115,7 +116,7 @@ function Options({ v }: { v?: View }) {
 				</button>
 				<div id="hint" hidden={!open} className="hint">
 					{alternate
-						? "Alle Hochstapler bekommen dieselbe alternative Frage. Die anderen sehen die Originalfrage. Wähle zwei ähnliche Fragen, damit die Antworten zusammenpassen."
+						? "Alle Hochstapler bekommen dieselbe alternative Frage. Die anderen sehen die Originalfrage. Erst beim Aufdecken der ersten Antwort erfährt jeder seine Rolle."
 						: "Nur reguläre Spieler sehen die Frage. Hochstapler müssen ohne Hinweis eine glaubwürdige Antwort erfinden."}
 				</div>
 				<select
@@ -673,8 +674,19 @@ function Live() {
 					{self && (
 						<div className="secret">
 							<small>NUR FÜR DICH</small>
-							<h3>{self.imp ? "Du bist Hochstapler" : "Du spielst regulär"}</h3>
+							<h3>
+								{self.imp === undefined
+									? "Deine Frage"
+									: self.imp
+										? "Du bist Hochstapler"
+										: "Du spielst regulär"}
+							</h3>
 							{f === "ANSWERING" && (self.q || "Bluffe ohne Frage!")}
+							{self.imp === undefined && (
+								<p>
+									Deine Rolle erfährst du beim Aufdecken der ersten Antwort.
+								</p>
+							)}
 							{f === "ANSWERING" &&
 								(self.answer ? (
 									<p>✓ {self.answer}</p>
