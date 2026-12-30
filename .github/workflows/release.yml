@@ -35,5 +35,17 @@ jobs:
       - name: Produktionsspiel
         if: env.BASE_URL != ''
         run: |
-          curl -fsS --retry 6 --retry-all-errors "$BASE_URL" >/dev/null
+          # A successful HTTP response may still serve the preceding release.
+          bundle=$(grep -Eo '/assets/index-[A-Za-z0-9_-]+[.]js' dist/index.html | head -1)
+          test -n "$bundle"
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 8 "$BASE_URL/" | grep -Fq "$bundle"; then
+              break
+            fi
+            if [ "$attempt" = 30 ]; then
+              echo "Der neue Build ist noch nicht erreichbar."
+              exit 1
+            fi
+            sleep 3
+          done
           npm run e2e
