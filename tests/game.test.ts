@@ -219,3 +219,22 @@ test("Auslosung bleibt privat, mischt erst nach 100 Ziehungen neu und ist option
 	act(setup);
 	expect(s.phase).toBe("QUESTION_SETUP");
 });
+test("Abstimmungsstatus ist öffentlich, die Stimmzettel bleiben privat", () => {
+	const { s, poll, act } = game();
+	poll();
+	const [a, b] = s.round!.imps;
+	const regular = s.round!.ask;
+	act({ type: "vote", votes: [b] }, a);
+	act({ type: "vote", votes: [a, b] }, regular);
+	for (const viewer of ["", b]) {
+		const view = snapshot(s, viewer);
+		expect(view.voted).toBe(2);
+		expect(
+			view.players
+				.filter((x) => x.voted)
+				.map((x) => x.id)
+				.sort(),
+		).toEqual([a, regular].sort());
+		expect(JSON.stringify(view)).not.toContain('"votes"');
+	}
+});

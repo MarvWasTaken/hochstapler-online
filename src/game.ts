@@ -332,6 +332,7 @@ export function snapshot(s: State, p = "", online: string[] = []) {
 			online: online.includes(x.id),
 			active: !r || r.order.includes(x.id),
 			answered: !!r?.answers[x.id],
+			voted: f === "VOTING" && !!r?.votes[x.id],
 		})),
 		ask: r?.ask,
 		q: done ? r?.q : undefined,

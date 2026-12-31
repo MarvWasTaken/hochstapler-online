@@ -159,13 +159,28 @@ for (const limited of [true, false])
 				await phase(screen, "Abstimmung");
 				expect(frame).not.toMatch(/Originalfrage|Ersatzfrage|imps|votes/);
 				for (const [i, p] of pages.entries()) {
+					await expect(p.locator(".answers .pick")).toHaveCount(
+						pages.length - 1,
+					);
+					await expect(
+						p.getByRole("button", { name: "Verbindlich abstimmen" }),
+					).toBeDisabled();
 					const targets = imps.filter((j) => i !== j);
 					if (!targets.length) targets.push(i === 0 ? 1 : 0);
 					for (const j of targets)
 						await p
 							.getByLabel(j === 1 ? "Marvin" : "P" + j, { exact: true })
 							.check();
+					await expect(p.locator(".answers .picked")).toHaveCount(
+						targets.length,
+					);
 					await click(p, "Verbindlich abstimmen");
+					if (i < pages.length - 1) {
+						await expect(screen.locator(".answers .voted")).toHaveCount(i + 1);
+						await expect(screen.locator(".answers .picked")).toHaveCount(0);
+						await expect(p.locator(".pick")).toHaveCount(0);
+						expect(frame).not.toMatch(/"votes"|"needed"/);
+					}
 				}
 				await phase(screen, "Auflösung");
 				await expect(screen.locator(".question")).toHaveText("Originalfrage");
@@ -215,7 +230,12 @@ for (const limited of [true, false])
 				await phase(screen, "Abstimmung");
 				for (const q of prompts) expect(frame).not.toContain(q);
 				for (const p of pages) {
-					await p.locator("[name=votes]").first().check();
+					const card = p.locator(".answers article:has(.pick)").first();
+					await card.click();
+					await expect(card).toHaveClass(/picked/);
+					await card.click();
+					await expect(card).not.toHaveClass(/picked/);
+					await card.click();
 					await click(p, "Verbindlich abstimmen");
 				}
 				await phase(screen, "Auflösung");

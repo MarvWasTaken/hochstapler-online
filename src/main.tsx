@@ -63,9 +63,11 @@ function Brand() {
 					Alle antworten geheim und versuchen, unauffällig zu bleiben.
 					<p>
 						Deckt die Antworten einzeln auf und diskutiert. Die Fragen
-						erscheinen erst nach der Abstimmung. Wählt dann so viele
-						Verdächtige, wie es Hochstapler gibt. Hochstapler wählen einen
-						weniger. Ein einzelner Hochstapler gibt eine Alibi-Stimme ab.
+						erscheinen erst nach der Abstimmung. Tippt auf die Antwortkarten und
+						bestätigt eure Auswahl. Ein Haken zeigt, wer schon abgestimmt hat.
+						Wählt so viele Verdächtige, wie es Hochstapler gibt. Hochstapler
+						wählen einen weniger. Ein einzelner Hochstapler gibt eine
+						Alibi-Stimme ab.
 					</p>
 					Jeder Treffer zählt einen Punkt. Hochstapler bekommen zusätzlich einen
 					Punkt für jede reguläre Person, die sie nicht gewählt hat. Bei
@@ -493,6 +495,10 @@ function BroadcastCode() {
 	);
 }
 function Live() {
+	const [ballot, setBallot] = useState<{ step: string; ids: string[] }>({
+		step: "",
+		ids: [],
+	});
 	const previous = useRef(new Map<string, number>());
 
 	const socket = useRef<WebSocket | null>(null);
@@ -599,6 +605,19 @@ function Live() {
 		);
 	const v = view,
 		{ phase: f, admin, players, me, private: self, result: r } = v;
+	const voting = f === "VOTING";
+	const choosing = voting && self && !self.votes;
+	const selected = self?.votes ?? (ballot.step === v.step ? ballot.ids : []);
+	const needed = self?.needed ?? 0;
+	const voted = new Set(players.filter((x) => x.voted).map((x) => x.id));
+	function selectVote(id: string) {
+		const ids = selected.includes(id)
+			? selected.filter((x) => x !== id)
+			: needed === 1
+				? [id]
+				: [...selected, id];
+		if (ids.length <= needed) setBallot({ step: v.step, ids });
+	}
 	const setup = ["LOBBY", "ROUND_SETUP"].includes(f),
 		rank = ["LEADERBOARD", "GAME_OVER"].includes(f);
 	const active = players.filter((x) => x.active),
@@ -784,12 +803,48 @@ function Live() {
 					)}
 					{!rank && v.q && <h3 className="question">{v.q}</h3>}
 					{!rank && r?.alt && <p>Alternative Frage · {r.alt}</p>}
+					{choosing && (
+						<p>
+							Tippe auf{" "}
+							{needed === 1 ? "eine Antwortkarte" : needed + " Antwortkarten"},
+							um abzustimmen.
+							{self.imp && v.config.k === 1
+								? " Deine Stimme ist eine Alibi-Stimme."
+								: ""}
+						</p>
+					)}
 					<div className="answers">
 						{!rank &&
 							v.reveals.map((x) => (
-								<article key={x.id}>
+								<article
+									key={x.id}
+									className={
+										voting && selected.includes(x.id) ? "picked" : undefined
+									}
+								>
+									{choosing && x.id !== me && (
+										<input
+											type="checkbox"
+											className="pick"
+											name="votes"
+											value={x.id}
+											aria-label={name(x.id)}
+											checked={selected.includes(x.id)}
+											disabled={
+												needed > 1 &&
+												selected.length === needed &&
+												!selected.includes(x.id)
+											}
+											onChange={() => selectVote(x.id)}
+										/>
+									)}
 									<small>
-										{name(x.id)} {r?.imps.includes(x.id) && " · HOCHSTAPLER"}
+										{name(x.id)}
+										{voting && x.id === me ? " (du)" : ""}{" "}
+										{r?.imps.includes(x.id) && " · HOCHSTAPLER"}
+										{voting && voted.has(x.id) && (
+											<span className="voted">✓ abgestimmt</span>
+										)}
 									</small>
 									<h3>{x.text}</h3>
 									{r && (
@@ -830,31 +885,22 @@ function Live() {
 								{v.voted} / {active.length} abgestimmt
 							</h3>
 							<progress value={v.voted} max={active.length} />
-							{self &&
-								(self.votes ? (
-									<p>Gewählt ✓ {self.votes.map(name).join(", ")}</p>
-								) : (
-									<form
-										onSubmit={form((d) => ({
-											type: "vote",
-											votes: d.getAll("votes").map(String),
-										}))}
-									>
-										<p>
-											Wähle genau {self.needed}{" "}
-											{self.imp && v.config.k === 1 ? "(Alibi)" : ""}
-										</p>
-										{active
-											.filter((x) => x.id !== me)
-											.map((x) => (
-												<label key={x.id}>
-													<input type="checkbox" name="votes" value={x.id} />{" "}
-													{x.name}
-												</label>
-											))}
-										<button type="submit">Verbindlich abstimmen</button>
-									</form>
-								))}
+							{self?.votes ? (
+								<p>Abstimmung abgegeben. Deine Auswahl ist markiert.</p>
+							) : (
+								choosing && (
+									<div className="ballot">
+										<span aria-live="polite">
+											{selected.length} / {needed} ausgewählt
+										</span>
+										{btn(
+											{ type: "vote", votes: selected },
+											"Verbindlich abstimmen",
+											selected.length !== needed,
+										)}
+									</div>
+								)
+							)}
 						</>
 					)}
 					{admin &&
@@ -937,6 +983,7 @@ function Live() {
 								{!x.online ? " · offline" : ""}
 								{!x.active ? " · wartet" : ""}
 								{f === "ANSWERING" && x.answered ? " ✓" : ""}
+								{voting && x.voted && <b title="Abgestimmt"> ✓</b>}
 							</span>
 							<Points n={x.total} />
 							{admin && setup && x.id !== me && (

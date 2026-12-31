@@ -8,6 +8,7 @@ test("Zehn vollständige Antworten ohne Scrollen", async ({ page }) => {
 		total: 123,
 		active: true,
 		online: true,
+		voted: i < 5,
 	}));
 	const ids = players.map((p) => p.id);
 	const reveals = ids.map((id) => ({ id, text: "W".repeat(159) + id }));

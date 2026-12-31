@@ -697,3 +697,69 @@ strong:not(:empty) {
 	display: block;
 	margin-bottom: 16px;
 }
+.answers article:has(.pick) {
+	position: relative;
+	padding-right: 56px;
+	transition:
+		background 0.15s,
+		border-color 0.15s;
+}
+.answers article:has(.pick)::after {
+	content: "";
+	position: absolute;
+	right: 17px;
+	top: calc(50% - 13px);
+	width: 24px;
+	height: 24px;
+	border: 2px solid #b5aaca;
+	border-radius: 8px;
+	pointer-events: none;
+	display: grid;
+	place-items: center;
+}
+.answers article:has(.pick:focus-visible) {
+	outline: 3px solid white;
+}
+.answers article:has(.pick:enabled:hover) {
+	border-color: var(--lime);
+}
+.answers article.picked {
+	background: #32402b;
+	border-color: var(--lime);
+}
+.answers article.picked:has(.pick)::after {
+	content: "✓";
+	font-weight: 900;
+	color: #171326;
+	background: var(--lime);
+	border-color: var(--lime);
+}
+.answers article:has(.pick:disabled)::after {
+	opacity: 0.35;
+}
+.answers input.pick {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	cursor: pointer;
+	opacity: 0;
+}
+.answers input.pick:disabled {
+	cursor: default;
+}
+.voted {
+	display: inline-block;
+	color: #d9d4f5;
+	letter-spacing: normal;
+	margin-left: 0.55em;
+	font-weight: 500;
+}
+.ballot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
